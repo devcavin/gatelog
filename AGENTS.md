@@ -63,9 +63,8 @@ infrastructure, or any irreversible data change.
 
 ## 4. Git and delivering changes
 
-- **Never commit or push.** Deliver changes as a patch for review
-  (`git format-patch`, one commit per logical change). The maintainer reviews,
-  applies and commits.
+- - **Do not commit or push unless asked.** Leave changes in the working tree
+  for review. When asked to commit, make one commit per logical change.
 - Commit messages follow Conventional Commits, as the history does:
   `feat(visits): …`, `fix(auth): …`, `docs: …`, `chore: …`, `test: …`.
   Explain *why* in the body.
