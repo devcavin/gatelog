@@ -8,7 +8,7 @@ import (
 
 const testDatabaseURL = "postgres://localhost:5432/gatelog"
 
-func fakeEnv(vars map[string]string) func (string) string {
+func fakeEnv(vars map[string]string) func(string) string {
 	return func(key string) string {
 		return vars[key]
 	}
@@ -18,19 +18,19 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := Load(fakeEnv(map[string]string{
-		"GATELOG_DATABASE_URL": testDatabaseURL,
+		envDatabaseURL: testDatabaseURL,
 	}))
 
 	if err != nil {
-		t.Fatalf("Load returns error: %q", err)
+		t.Fatalf("Load returned error: %v", err)
 	}
 
 	if cfg.DatabaseURL != testDatabaseURL {
 		t.Errorf("DatabaseURL = %q, want %q", cfg.DatabaseURL, testDatabaseURL)
 	}
 
-	if cfg.HTTPAddr != ":8080" {
-		t.Errorf("HttpAddr = %q, want %q", cfg.HTTPAddr, ":8080")
+	if cfg.HTTPAddr != defaultHTTPAddr {
+		t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, defaultHTTPAddr)
 	}
 
 	if cfg.LogLevel != slog.LevelInfo {
@@ -38,23 +38,55 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	}
 
 	if cfg.LogFormat != "json" {
-		t.Errorf("LogInfo = %q, want %q", cfg.LogFormat, "json")
+		t.Errorf("LogFormat = %q, want %q", cfg.LogFormat, "json")
 	}
 }
 
-func TestLoadHttpAdrr(t *testing.T) {
+func TestLoadHTTPAddr(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
 		name     string
-		httpAdrr string
-		port    string
+		httpAddr string
+		port     string
 		want     string
-	} {
-		{name: "default when nothing is set", want: ":8080"},
-		{name: "PORT from the hoting pltform", port: "10000", want: ":10000"},
-		{name: "explicit address", httpAdrr: "127.0.0.1:9000", want: "127.0.0.1:9000"},
-		{name: "explicit address wins over PORT", httpAdrr: "127.0.0.1:9000", port: "10000", want: "127.0.0.1:9000"},
+		wantErr  bool
+	}{
+		{
+			name: "default when nothing is set",
+			want: ":8080",
+		},
+		{
+			name: "PORT from hosting platform",
+			port: "10000",
+			want: ":10000",
+		},
+		{
+			name:     "explicit address",
+			httpAddr: "127.0.0.1:9000",
+			want:     "127.0.0.1:9000",
+		},
+		{
+			name:     "explicit address wins over PORT",
+			httpAddr: "127.0.0.1:9000",
+			port:     "10000",
+			want:     "127.0.0.1:9000",
+		},
+		{
+			name:    "invalid PORT",
+			port:    "invalid",
+			wantErr: true,
+		},
+		{
+			name:    "PORT out of range",
+			port:    "65536",
+			wantErr: true,
+		},
+		{
+			name:    "zero PORT",
+			port:    "0",
+			wantErr: true,
+		},
 	}
 
 	for _, tt := range tests {
@@ -62,17 +94,24 @@ func TestLoadHttpAdrr(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := Load(fakeEnv(map[string]string{
-				"GATELOG_DATABASE_URL": testDatabaseURL,
-				"GATELOG_HTTP_ADDR"   : tt.httpAdrr,
-				"GATELOG_PORT"        : tt.port,
+				envDatabaseURL: testDatabaseURL,
+				envHTTPAddr:    tt.httpAddr,
+				envPort:        tt.port,
 			}))
 
-			if  err != nil {
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("Load succeeded, want an error")
+				}
+				return
+			}
+
+			if err != nil {
 				t.Fatalf("Load returned error: %v", err)
 			}
 
-			if cfg.HTTPAddr != tt.httpAdrr {
-				t.Errorf("HttpAddr = %q, want %q", cfg.HTTPAddr, tt.want)
+			if cfg.HTTPAddr != tt.want {
+				t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, tt.want)
 			}
 		})
 	}
@@ -88,9 +127,27 @@ func TestLoadLogSettings(t *testing.T) {
 		wantLevel  slog.Level
 		wantFormat string
 	}{
-		{name: "lowercase", level: "debug", format: "text", wantLevel: slog.LevelDebug, wantFormat: "text"},
-		{name: "mixed case and spaces", level: " WARN ", format: " Text ", wantLevel: slog.LevelWarn, wantFormat: "text"},
-		{name: "error level, json format", level: "error", format: "json", wantLevel: slog.LevelError, wantFormat: "json"},
+		{
+			name:       "lowercase",
+			level:      "debug",
+			format:     "text",
+			wantLevel:  slog.LevelDebug,
+			wantFormat: "text",
+		},
+		{
+			name:       "mixed case and spaces",
+			level:      " WARN ",
+			format:     " Text ",
+			wantLevel:  slog.LevelWarn,
+			wantFormat: "text",
+		},
+		{
+			name:       "error level and json format",
+			level:      "error",
+			format:     "json",
+			wantLevel:  slog.LevelError,
+			wantFormat: "json",
+		},
 	}
 
 	for _, tt := range tests {
@@ -98,16 +155,19 @@ func TestLoadLogSettings(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := Load(fakeEnv(map[string]string{
-				"GATELOG_DATABASE_URL": testDatabaseURL,
-				"GATELOG_LOG_LEVEL":    tt.level,
-				"GATELOG_LOG_FORMAT":   tt.format,
+				envDatabaseURL: testDatabaseURL,
+				envLogLevel:    tt.level,
+				envLogFormat:   tt.format,
 			}))
+
 			if err != nil {
 				t.Fatalf("Load returned error: %v", err)
 			}
+
 			if cfg.LogLevel != tt.wantLevel {
 				t.Errorf("LogLevel = %v, want %v", cfg.LogLevel, tt.wantLevel)
 			}
+
 			if cfg.LogFormat != tt.wantFormat {
 				t.Errorf("LogFormat = %q, want %q", cfg.LogFormat, tt.wantFormat)
 			}
@@ -126,37 +186,39 @@ func TestLoadRejectsInvalidSettings(t *testing.T) {
 		{
 			name:     "missing database URL",
 			vars:     map[string]string{},
-			wantErrs: []string{"GATELOG_DATABASE_URL is required"},
+			wantErrs: []string{envDatabaseURL + " is required"},
 		},
 		{
-			name:     "blank database URL",
-			vars:     map[string]string{"GATELOG_DATABASE_URL": "   "},
-			wantErrs: []string{"GATELOG_DATABASE_URL is required"},
+			name: "blank database URL",
+			vars: map[string]string{
+				envDatabaseURL: "   ",
+			},
+			wantErrs: []string{envDatabaseURL + " is required"},
 		},
 		{
 			name: "unknown log level",
 			vars: map[string]string{
-				"GATELOG_DATABASE_URL": testDatabaseURL,
-				"GATELOG_LOG_LEVEL":    "loud",
+				envDatabaseURL: testDatabaseURL,
+				envLogLevel:    "loud",
 			},
 			wantErrs: []string{`GATELOG_LOG_LEVEL: "loud"`},
 		},
 		{
 			name: "unknown log format",
 			vars: map[string]string{
-				"GATELOG_DATABASE_URL": testDatabaseURL,
-				"GATELOG_LOG_FORMAT":   "xml",
+				envDatabaseURL: testDatabaseURL,
+				envLogFormat:   "xml",
 			},
 			wantErrs: []string{`GATELOG_LOG_FORMAT: "xml"`},
 		},
 		{
 			name: "every problem reported at once",
 			vars: map[string]string{
-				"GATELOG_LOG_LEVEL":  "loud",
-				"GATELOG_LOG_FORMAT": "xml",
+				envLogLevel:  "loud",
+				envLogFormat: "xml",
 			},
 			wantErrs: []string{
-				"GATELOG_DATABASE_URL is required",
+				envDatabaseURL + " is required",
 				`GATELOG_LOG_LEVEL: "loud"`,
 				`GATELOG_LOG_FORMAT: "xml"`,
 			},
@@ -168,12 +230,15 @@ func TestLoadRejectsInvalidSettings(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := Load(fakeEnv(tt.vars))
+
 			if err == nil {
 				t.Fatal("Load succeeded, want an error")
 			}
+
 			if cfg != (Config{}) {
-				t.Errorf("Load returned %+v with an error, want the zero Config", cfg)
+				t.Errorf("Load returned %+v with an error, want zero Config", cfg)
 			}
+
 			for _, want := range tt.wantErrs {
 				if !strings.Contains(err.Error(), want) {
 					t.Errorf("error %q does not mention %q", err, want)
