@@ -76,17 +76,36 @@ func Load(getenv func(string) string) (Config, error) {
 
 func httpAddr(getenv func(string) string) (string, error) {
 	if v := strings.TrimSpace(getenv(envHTTPAddr)); v != "" {
-		return v, nil
+		host, portText, err := net.SplitHostPort(v)
+		if err != nil {
+			return "", fmt.Errorf("%s: %q is not a valid host:port address", envHTTPAddr, v)
+		}
+
+		port, ok := parsePort(portText)
+		if !ok {
+			return "", fmt.Errorf("%s: %q does not have a valid TCP port (1-65535)", envHTTPAddr, v)
+		}
+
+		return net.JoinHostPort(host, strconv.Itoa(port)), nil
 	}
 
 	if v := strings.TrimSpace(getenv(envPort)); v != "" {
-		port, err := strconv.Atoi(v)
-		if err != nil || port < 1 || port > 65535 {
-			return "", fmt.Errorf("%s must be a valid TCP port", envPort)
+		port, ok := parsePort(v)
+		if !ok {
+			return "", fmt.Errorf("%s: %q is not a valid TCP port (1-65535)", envPort, v)
 		}
 
 		return net.JoinHostPort("", strconv.Itoa(port)), nil
 	}
 
 	return defaultHTTPAddr, nil
+}
+
+func parsePort(s string) (int, bool) {
+	port, err := strconv.Atoi(s)
+	if err != nil || port < 1 || port > 65535 {
+		return 0, false
+	}
+
+	return port, true
 }
