@@ -46,12 +46,15 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	if v := strings.TrimSpace(getenv(envLogLevel)); v != "" {
-		if err := cfg.LogLevel.UnmarshalText([]byte(v)); err != nil {
+		level, ok := parseLogLevel(v)
+		if !ok {
 			errs = append(errs, fmt.Errorf(
 				"%s: %q is not one of debug, info, warn, error",
 				envLogLevel,
 				v,
 			))
+		} else {
+			cfg.LogLevel = level
 		}
 	}
 
@@ -108,4 +111,19 @@ func parsePort(s string) (int, bool) {
 	}
 
 	return port, true
+}
+
+func parseLogLevel(s string) (slog.Level, bool) {
+	switch strings.ToLower(s) {
+	case "debug":
+		return slog.LevelDebug, true
+	case "info":
+		return slog.LevelInfo, true
+	case "warn":
+		return slog.LevelWarn, true
+	case "error":
+		return slog.LevelError, true
+	default:
+		return 0, false
+	}
 }
