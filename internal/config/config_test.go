@@ -18,7 +18,7 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	t.Parallel()
 
 	cfg, err := Load(fakeEnv(map[string]string{
-		envDatabaseURL: testDatabaseURL,
+		"GATELOG_DATABASE_URL": testDatabaseURL,
 	}))
 
 	if err != nil {
@@ -29,8 +29,8 @@ func TestLoadAppliesDefaults(t *testing.T) {
 		t.Errorf("DatabaseURL = %q, want %q", cfg.DatabaseURL, testDatabaseURL)
 	}
 
-	if cfg.HTTPAddr != defaultHTTPAddr {
-		t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, defaultHTTPAddr)
+	if cfg.HTTPAddr != ":8080" {
+		t.Errorf("HTTPAddr = %q, want %q", cfg.HTTPAddr, ":8080")
 	}
 
 	if cfg.LogLevel != slog.LevelInfo {
@@ -50,7 +50,6 @@ func TestLoadHTTPAddr(t *testing.T) {
 		httpAddr string
 		port     string
 		want     string
-		wantErr  bool
 	}{
 		{
 			name: "default when nothing is set",
@@ -67,25 +66,25 @@ func TestLoadHTTPAddr(t *testing.T) {
 			want:     "127.0.0.1:9000",
 		},
 		{
+			name:     "explicit address with hostname",
+			httpAddr: "localhost:9000",
+			want:     "localhost:9000",
+		},
+		{
+			name:     "explicit IPv6 address",
+			httpAddr: "[::1]:9000",
+			want:     "[::1]:9000",
+		},
+		{
+			name:     "explicit address on all interfaces",
+			httpAddr: ":9000",
+			want:     ":9000",
+		},
+		{
 			name:     "explicit address wins over PORT",
 			httpAddr: "127.0.0.1:9000",
 			port:     "10000",
 			want:     "127.0.0.1:9000",
-		},
-		{
-			name:    "invalid PORT",
-			port:    "invalid",
-			wantErr: true,
-		},
-		{
-			name:    "PORT out of range",
-			port:    "65536",
-			wantErr: true,
-		},
-		{
-			name:    "zero PORT",
-			port:    "0",
-			wantErr: true,
 		},
 	}
 
@@ -94,17 +93,10 @@ func TestLoadHTTPAddr(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := Load(fakeEnv(map[string]string{
-				envDatabaseURL: testDatabaseURL,
-				envHTTPAddr:    tt.httpAddr,
-				envPort:        tt.port,
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_HTTP_ADDR":    tt.httpAddr,
+				"PORT":                 tt.port,
 			}))
-
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("Load succeeded, want an error")
-				}
-				return
-			}
 
 			if err != nil {
 				t.Fatalf("Load returned error: %v", err)
@@ -155,9 +147,9 @@ func TestLoadLogSettings(t *testing.T) {
 			t.Parallel()
 
 			cfg, err := Load(fakeEnv(map[string]string{
-				envDatabaseURL: testDatabaseURL,
-				envLogLevel:    tt.level,
-				envLogFormat:   tt.format,
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_LOG_LEVEL":    tt.level,
+				"GATELOG_LOG_FORMAT":   tt.format,
 			}))
 
 			if err != nil {
@@ -186,39 +178,89 @@ func TestLoadRejectsInvalidSettings(t *testing.T) {
 		{
 			name:     "missing database URL",
 			vars:     map[string]string{},
-			wantErrs: []string{envDatabaseURL + " is required"},
+			wantErrs: []string{"GATELOG_DATABASE_URL is required"},
 		},
 		{
 			name: "blank database URL",
 			vars: map[string]string{
-				envDatabaseURL: "   ",
+				"GATELOG_DATABASE_URL": "   ",
 			},
-			wantErrs: []string{envDatabaseURL + " is required"},
+			wantErrs: []string{"GATELOG_DATABASE_URL is required"},
+		},
+		{
+			name: "HTTP address without a port",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_HTTP_ADDR":    "8080",
+			},
+			wantErrs: []string{`GATELOG_HTTP_ADDR: "8080"`},
+		},
+		{
+			name: "HTTP address with a port out of range",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_HTTP_ADDR":    "127.0.0.1:65536",
+			},
+			wantErrs: []string{`GATELOG_HTTP_ADDR: "127.0.0.1:65536"`},
+		},
+		{
+			name: "HTTP address with a named port",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_HTTP_ADDR":    "localhost:http",
+			},
+			wantErrs: []string{`GATELOG_HTTP_ADDR: "localhost:http"`},
+		},
+		{
+			name: "non-numeric PORT",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"PORT":                 "invalid",
+			},
+			wantErrs: []string{`PORT: "invalid"`},
+		},
+		{
+			name: "PORT out of range",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"PORT":                 "65536",
+			},
+			wantErrs: []string{`PORT: "65536"`},
+		},
+		{
+			name: "zero PORT",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"PORT":                 "0",
+			},
+			wantErrs: []string{`PORT: "0"`},
 		},
 		{
 			name: "unknown log level",
 			vars: map[string]string{
-				envDatabaseURL: testDatabaseURL,
-				envLogLevel:    "loud",
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_LOG_LEVEL":    "loud",
 			},
 			wantErrs: []string{`GATELOG_LOG_LEVEL: "loud"`},
 		},
 		{
 			name: "unknown log format",
 			vars: map[string]string{
-				envDatabaseURL: testDatabaseURL,
-				envLogFormat:   "xml",
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_LOG_FORMAT":   "xml",
 			},
 			wantErrs: []string{`GATELOG_LOG_FORMAT: "xml"`},
 		},
 		{
 			name: "every problem reported at once",
 			vars: map[string]string{
-				envLogLevel:  "loud",
-				envLogFormat: "xml",
+				"PORT":               "invalid",
+				"GATELOG_LOG_LEVEL":  "loud",
+				"GATELOG_LOG_FORMAT": "xml",
 			},
 			wantErrs: []string{
-				envDatabaseURL + " is required",
+				"GATELOG_DATABASE_URL is required",
+				`PORT: "invalid"`,
 				`GATELOG_LOG_LEVEL: "loud"`,
 				`GATELOG_LOG_FORMAT: "xml"`,
 			},
