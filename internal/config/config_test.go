@@ -134,6 +134,13 @@ func TestLoadLogSettings(t *testing.T) {
 			wantFormat: "text",
 		},
 		{
+			name:       "explicit info level",
+			level:      "INFO",
+			format:     "json",
+			wantLevel:  slog.LevelInfo,
+			wantFormat: "json",
+		},
+		{
 			name:       "error level and json format",
 			level:      "error",
 			format:     "json",
@@ -242,6 +249,14 @@ func TestLoadRejectsInvalidSettings(t *testing.T) {
 				"GATELOG_LOG_LEVEL":    "loud",
 			},
 			wantErrs: []string{`GATELOG_LOG_LEVEL: "loud"`},
+		},
+		{
+			name: "log level with an offset",
+			vars: map[string]string{
+				"GATELOG_DATABASE_URL": testDatabaseURL,
+				"GATELOG_LOG_LEVEL":    "info+2",
+			},
+			wantErrs: []string{`GATELOG_LOG_LEVEL: "info+2"`},
 		},
 		{
 			name: "unknown log format",
