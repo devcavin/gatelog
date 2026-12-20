@@ -14,12 +14,12 @@ logbooks at offices, estates, bank branches and similar premises. Staff
 register visitors, check them in and out, record expected visitors on a host's
 behalf, and every action is attributable to a person.
 
-- **Stage:** design phase. The foundation docs exist; Go code starts with slice
-  G0. Check the roadmap in `README.md` for the current slice.
+- **Stage:** early development, slice G0. Check the roadmap in `README.md`
+  for the current slice.
 - **Purpose:** a portfolio project that demonstrates engineering depth. Prefer
   doing a few things rigorously over adding features.
-- **History:** this is a Go rewrite. The earlier Kotlin/Spring Boot version is
-  preserved at commit `189307c`; its audit explains many decisions here.
+- **History:** the product was first built with Kotlin and Spring Boot,
+  preserved at commit `189307c`. This repository now holds the Go version.
 - **Client:** a separate React repository (`devcavin/gatelog-client`). A new
   client will be written against this API.
 
@@ -137,7 +137,7 @@ The details are in `docs/ARCHITECTURE.md`. The rules agents most often break:
 - Use obviously fake data in tests and fixtures (`Test Visitor`,
   `+254700000000`), never real people.
 
-Commands (available from slice G0):
+Commands:
 
 ```bash
 go test ./...                     # unit tests
