@@ -8,7 +8,7 @@
 | Section | Built in | State |
 |---|---|---|
 | [System context](#1-system-context) | G0 | planned |
-| [Code structure](#2-code-structure) | G0 onward | planned |
+| [Code structure](#2-code-structure) | G0 onward | in progress |
 | [Request flow](#3-request-flow) | G0, G1 | planned |
 | [Authentication and access control](#4-authentication-and-access-control) | G1, G2 | planned |
 | [Data model](#5-data-model) | G0–G3 | planned |
@@ -17,8 +17,8 @@
 | [Accountability](#8-accountability) | G1–G3 | planned |
 | [Errors and API conventions](#9-errors-and-api-conventions) | G0 | planned |
 | [Observability](#10-observability) | G0 | planned |
-| [Testing](#11-testing) | G0 onward | planned |
-| [Deployment](#12-deployment) | G5 | planned |
+| [Testing](#11-testing) | G0 onward | in progress (unit tests) |
+| [Deployment](#12-deployment) | G5 | in progress (CI) |
 
 ---
 

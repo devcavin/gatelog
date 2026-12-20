@@ -6,8 +6,8 @@ staff register visitors, check them in and out, and record visitors that hosts
 are expecting. Managers see who is on site right now. Every action is
 attributable to the person who performed it.
 
-> **Status: design phase.** The design and decisions are written down; the Go
-> implementation starts with slice G0. See [Roadmap](#roadmap).
+> **Status: early development.** Slice G0 (project skeleton) is in progress.
+> See [Roadmap](#roadmap).
 
 ## Who uses it
 
@@ -65,7 +65,7 @@ Gatelog is a portfolio project, so it favours depth over breadth:
 | Slice | Scope | Status |
 |---|---|---|
 | Foundation | README, decisions, architecture, agent instructions | done |
-| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | next |
+| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | in progress (configuration and CI done) |
 | G1 | Auth: login, refresh-token rotation, logout, `/me`, first-admin command, audit log | planned |
 | G2 | Users, sites and hosts, with role and site scoping | planned |
 | G3 | Visits: walk-in, expected visits, check-in, check-out, cancel, search | planned |
@@ -84,13 +84,11 @@ export and reports, editing visitor profiles, self-service password reset
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Target design: structure, request flow, data model, visit lifecycle |
 | [AGENTS.md](AGENTS.md) | Working agreement for AI coding agents (and humans) |
 
-## History
+## Background
 
-Gatelog was first built with Kotlin and Spring Boot. That version is preserved
-at commit [`189307c`](https://github.com/devcavin/gatelog/tree/189307c2835e09bc4ef87531d1924821ed229cf2).
-An audit of it ([`docs/PROJECT_STATUS.md` at that commit](https://github.com/devcavin/gatelog/blob/189307c2835e09bc4ef87531d1924821ed229cf2/docs/PROJECT_STATUS.md))
-found bugs such as an overdue job that never ran, races that allowed duplicate
-check-ins, and refresh tokens stored in plain text. The Go version is designed so that
-those cannot recur; DECISIONS.md links each fix to the issue it addresses.
+Gatelog started as a Kotlin and Spring Boot application. This version builds
+the same product in Go, from a fresh design. The Spring Boot implementation
+remains in the repository history at commit
+[`189307c`](https://github.com/devcavin/gatelog/tree/189307c2835e09bc4ef87531d1924821ed229cf2).
 
 The web client lives in [devcavin/gatelog-client](https://github.com/devcavin/gatelog-client).
