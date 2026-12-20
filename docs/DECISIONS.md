@@ -1,16 +1,14 @@
 # Decision log
 
 Each entry records a decision, why it was made, and what follows from it.
-Entries are short on purpose. When a decision changes, add a new entry that
-supersedes the old one instead of rewriting history.
+Entries are short on purpose.
+
+When a decision changes, add a new entry that supersedes the old one; the
+substance of an existing entry is not changed in place. Wording may be
+clarified as long as the decision itself stays the same.
 
 **Status:** *Accepted* means agreed. *Proposed* means a default that was
 suggested and not objected to; it should be confirmed or changed.
-
-References such as B-1 or S-3 point to the audit of the Spring version:
-[`docs/PROJECT_STATUS.md` at commit `189307c`](https://github.com/devcavin/gatelog/blob/189307c2835e09bc4ef87531d1924821ed229cf2/docs/PROJECT_STATUS.md)
-(2026-12-05). The link is pinned to that commit because the Spring code is no
-longer on `main`.
 
 | ID | Decision | Status |
 |---|---|---|
@@ -37,21 +35,19 @@ longer on `main`.
 
 ## DEC-001: Rewrite in place on main
 
-**Context.** The Go rewrite is a learning project, and the project should not
-spread over more repositories. The Spring production database had already been
+**Context.** Gatelog is being rebuilt in Go, and the project should stay in
+one repository. The Spring production database had already been
 deleted, so nothing live depended on the Spring code on `main`.
 
 **Decision.** The Go version is built directly on `main`. The Spring
 implementation was removed in commit `3b9d9d9` and is preserved in history at
-`189307c`. Tag that commit (`git tag spring-final 189307c`) so it stays easy
-to find.
+`189307c`, tagged `spring-final`.
 
 **Consequences.**
 - There is no switch-over to plan: `main` is the Go version from now on.
 - Gatelog has no running deployment until slice G5.
 - `main` should always build and pass CI. Each slice can be developed on a
   short-lived branch and merged once its tests pass.
-- Links to Spring code and its audit are pinned to `189307c`.
 
 ## DEC-002: One Supabase database, own schema, tests never touch it
 
@@ -108,11 +104,11 @@ closest to the Flyway workflow already familiar from the Spring version.
 **Decision.**
 - HTTP: `net/http` with Go 1.22+ method and path patterns. No web framework.
 - Database: `pgx` v5. Queries will be generated with `sqlc` from plain SQL
-  (from G1 on). No ORM: every query is visible, so N+1 problems (D-2 in the
-  Spring audit) cannot creep in through lazy loading.
+  (from G1 on). No ORM: every query is visible, so N+1 query problems cannot
+  creep in through lazy loading.
 - Logging: `log/slog`, JSON in deployments.
-- Layout: package by feature (`internal/auth`, `internal/visits`, ...), like
-  the Spring version. Shared HTTP plumbing lives in `internal/httpx`.
+- Layout: package by feature (`internal/auth`, `internal/visits`, ...). Shared
+  HTTP plumbing lives in `internal/httpx`.
 - Wiring: dependencies are passed through plain constructors from
   `cmd/gatelog`. No DI container, no interface for every service; interfaces
   are declared where they are consumed, and only when needed (for example
@@ -120,9 +116,10 @@ closest to the Flyway workflow already familiar from the Spring version.
 
 ## DEC-006: One error model, one error shape
 
-**Context.** The Spring version returned 500 for many client errors (B-2),
-400 for bad credentials and an empty 403 for missing tokens (B-6). The 403 also
-broke the client's token refresh, which only reacts to 401.
+**Context.** Clients need to tell failures apart reliably: their own mistakes
+(4xx) from server faults (5xx), and an expired login (refresh the token and
+retry) from a missing permission (show an error). That only works if every
+error is mapped to a status in exactly one place and has the same shape.
 
 **Decision.** Services return `*apperr.Error` values with a `Kind`, a stable
 machine-readable `Code` and a safe `Message`. `httpx.StatusFor` is the only
@@ -149,9 +146,10 @@ admin sets a temporary password that must be changed at next login).
 
 ## DEC-008: A host is the receiving party, not a person
 
-**Context.** The Spring schema had no host. A host is not always a person: a
-walk-in at a bank branch for account opening is received by "Customer
-Service", not by an individual. Hosts also do not log in to Gatelog.
+**Context.** Every visitor comes to see someone or something, but a host is
+not always a person: a walk-in at a bank branch for account opening is
+received by "Customer Service", not by an individual. Hosts also do not log in
+to Gatelog.
 
 **Decision.** `hosts` belong to one site and have a `kind` of `PERSON` or
 `DEPARTMENT`, a name, an optional unit (office, department, house number), an
@@ -167,10 +165,11 @@ later without a migration.
 
 ## DEC-009: Visit lifecycle and derived statuses
 
-**Context.** In the Spring version, the scheduled job that marked visits
-overdue never ran (B-1), and concurrent check-ins could create two active
-visits for one visitor (B-9). Hosts also want to tell reception in advance
-that a visitor is expected.
+**Context.** A background job that marks visits overdue is one more moving
+part that can silently stop running and leave stale data behind. Two staff
+members checking in the same visitor at the same moment must not create two
+active visits. Hosts also want to tell reception in advance that a visitor is
+expected.
 
 **Decision.**
 
@@ -209,9 +208,9 @@ site's zone. All timestamps are stored as `timestamptz` and set by the server.
 **Decision.** Sites, users and hosts have `is_active` and are deactivated
 rather than deleted. Visits and audit events are never deleted.
 
-**Consequences.** History always resolves to the right site, host or user.
-Spring returned 500 when deleting a site that had data (B-3); that case no
-longer exists.
+**Consequences.** History always resolves to the right site, host or user,
+and there is no "delete a record that others still reference" case to
+handle.
 
 ## DEC-012: Accountability: actor columns and an audit log
 
@@ -233,20 +232,22 @@ longer exists.
   manager may only create staff at their own site. Records from another site
   return 404, so their existence is not revealed.
 - Access tokens (JWT) last 15 minutes and carry the user's ID, role and site
-  ID. `GET /me` returns the current user and site (fixes B-7).
-- Refresh tokens last 7 days, are stored only as SHA-256 hashes (fixes S-3),
-  and are replaced on every use. Reusing an old refresh token revokes the
-  whole token family.
-- Changing a password revokes the user's refresh tokens (fixes S-4).
+  ID. `GET /me` returns the current user and site, so a client never has to
+  guess which site its user works at.
+- Refresh tokens last 7 days, are stored only as SHA-256 hashes, and are
+  replaced on every use. Reusing an old refresh token revokes the whole token
+  family. A leaked database therefore exposes no usable tokens.
+- Changing a password revokes the user's refresh tokens.
 - Login returns the same error for an unknown email, a wrong password and a
-  disabled account (fixes S-2).
+  disabled account, so it cannot be used to discover which accounts exist.
 - The first admin is created with a `gatelog admin create` command. No
-  migration seeds a default account (fixes S-1).
+  migration seeds a default account, so no environment ever starts with a
+  known password.
 
 ## DEC-014: Visitor identity per site, phone in international format
 
 **Decision (proposed).** A visitor profile belongs to one site and is
-identified by phone number within that site, as in the Spring version.
+identified by phone number within that site.
 Phone numbers are stored in E.164 international format. Numbers entered
 without a country code are read as Kenyan (+254), so `0712…` and
 `+254712…` are the same visitor. If sites in other countries are added, the
@@ -260,9 +261,9 @@ their own site. `STAFF` cannot create hosts and use the site's default
 
 ## DEC-016: Status and role values as text with CHECK constraints
 
-**Context.** The Spring version used lookup tables for roles and visit
-statuses, and compared them as string literals scattered through services
-(D-3).
+**Context.** Roles, host kinds and visit statuses are small, fixed sets of
+values. They could live in lookup tables, Postgres enums, or text columns with
+CHECK constraints, and in Go they should not be repeated as string literals.
 
 **Decision.** Store roles, host kinds and visit statuses as `text` with CHECK
 constraints, and represent them in Go as typed constants. Unlike Postgres
@@ -271,14 +272,14 @@ migration.
 
 ## DEC-017: Deployment target
 
-**Decision (proposed).** Same pipeline shape as the Spring version: CI builds
-a Docker image, pushes it to GHCR, and deploys to a new Render service, with
-the Supabase database from DEC-002. Render's health check uses `/readyz`.
+**Decision (proposed).** CI builds a Docker image, pushes it to GHCR, and
+deploys it to a Render service, with the Supabase database from DEC-002.
+Render's health check uses `/readyz`.
 
 ## DEC-018: The API is free to improve; a new client will follow
 
-**Decision.** The Go API keeps the Spring API's general shape where it is
-sound, but fixes awkward endpoints instead of copying them. The existing
-client (`devcavin/gatelog-client`) can be used as a smoke test during
-development. A new client with a fresh design will be written against the Go
-API.
+**Decision.** The Go API keeps the previous API's general shape where it is
+sound, and improves on it wherever a cleaner design is possible instead of
+copying it. The existing client (`devcavin/gatelog-client`) can be used as a
+smoke test during development. A new client with a fresh design will be
+written against the Go API.

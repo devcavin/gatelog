@@ -1,9 +1,10 @@
 # Architecture
 
-> **This is the target design.** No code exists yet. Each section is marked
-> *planned* until the slice that builds it lands, and is then updated to
-> describe what the code actually does. The reasons behind each choice are in
-> [DECISIONS.md](DECISIONS.md); this file describes the shape of the system.
+> **This is the target design.** Most of it is not built yet. Each section is
+> marked *planned*, *in progress* or *implemented*, and is updated to describe
+> what the code actually does as each slice lands. The reasons behind each
+> choice are in [DECISIONS.md](DECISIONS.md); this file describes the shape of
+> the system.
 
 | Section | Built in | State |
 |---|---|---|
@@ -17,7 +18,7 @@
 | [Accountability](#8-accountability) | G1–G3 | planned |
 | [Errors and API conventions](#9-errors-and-api-conventions) | G0 | planned |
 | [Observability](#10-observability) | G0 | planned |
-| [Testing](#11-testing) | G0 onward | in progress (unit tests) |
+| [Testing](#11-testing) | G0 onward | in progress (unit tests, CI) |
 | [Deployment](#12-deployment) | G5 | in progress (CI) |
 
 ---
@@ -55,7 +56,7 @@ flowchart LR
 ```
 cmd/gatelog/            entry point: `serve`, `migrate`, `admin create`; wires dependencies
 internal/
-  config/               environment configuration
+  config/               environment configuration (implemented)
   apperr/               expected, client-facing errors (kind, code, message)
   httpx/                JSON helpers, error→status mapping, middleware
   server/               route table and root handler
@@ -329,12 +330,15 @@ same moment cannot both succeed.
 
 ## 11. Testing
 
-| Level | Tool | Runs against | Covers |
-|---|---|---|---|
-| Unit | `testing` | nothing external | validation, error mapping, middleware, pure rules |
-| Integration | `testing` + testcontainers | throwaway PostgreSQL | migrations, constraints, stores, services |
-| HTTP | `httptest` + testcontainers | full handler stack on throwaway PostgreSQL | auth, scoping, status codes, JSON shapes |
+| Level | Tool | Runs against | Covers | State |
+|---|---|---|---|---|
+| Unit | `testing` | nothing external | validation, error mapping, middleware, pure rules | in use (configuration) |
+| Integration | `testing` + testcontainers | throwaway PostgreSQL | migrations, constraints, stores, services | planned |
+| HTTP | `httptest` + testcontainers | full handler stack on throwaway PostgreSQL | auth, scoping, status codes, JSON shapes | planned |
 
+- CI runs `gofmt`, `go mod tidy -diff`, `go vet` and `go test -race` on every
+  pull request and on every push to `main`. Integration tests join CI when
+  they exist.
 - Tests never connect to Supabase (DEC-002).
 - Every database rule in §5 and §6 has a test that tries to break it.
 - Concurrency rules (double check-in) have a test that runs the competing
@@ -344,12 +348,16 @@ same moment cannot both succeed.
 
 ```mermaid
 flowchart LR
-    push["push to main"] --> ci["GitHub Actions:<br/>tidy, fmt, vet, unit + integration tests"]
+    pr["pull request / push to main"] --> ci["GitHub Actions:<br/>fmt, tidy, vet, tests"]
     ci --> image["Docker image → GHCR"]
     image --> render["Render web service<br/>health check: /readyz"]
     render --> supa[("Supabase PostgreSQL")]
     dev["developer"] -. "gatelog migrate<br/>(deliberate, manual)" .-> supa
 ```
+
+- **Today:** the CI checks run on every pull request and every push to
+  `main`. The image build and the Render deployment are planned for G5
+  (DEC-017).
 
 - Migrations are never run automatically, neither on startup nor in CI
   (DEC-002).
@@ -367,3 +375,4 @@ These are not decided yet. Each becomes a DEC entry when it is.
 - **Login rate limiting.** In process (simple, one instance) or at the edge?
 - **Multi-day access passes.** If one approval should cover several visits
   (a contractor for a week), an `invitations` table would sit above `visits`.
+  
