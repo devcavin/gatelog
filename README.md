@@ -31,9 +31,10 @@ attributable to the person who performed it.
 - **Dashboard.** Who is on site now, who is overdue, who is expected today and
   who did not show up.
 
-## What the project demonstrates
+## What the project is designed to demonstrate
 
-Gatelog is a portfolio project, so it favours depth over breadth:
+Gatelog is a portfolio project, so it favours depth over breadth. Each point
+below is built by one of the slices in the [Roadmap](#roadmap):
 
 - a **visit lifecycle** enforced by both code and database constraints, safe
   under concurrent requests;
@@ -76,6 +77,20 @@ Deliberately out of scope for the first version: zones, visitor types, CSV
 export and reports, editing visitor profiles, self-service password reset
 (see DEC-007).
 
+## Development
+
+Requires Go (the version is set in `go.mod`).
+
+```bash
+gofmt -l .           # must print nothing
+go vet ./...
+go test -race ./...  # unit tests
+```
+
+Configuration comes from environment variables; `.env.sample` lists every one
+of them. There is no runnable server yet: the entry point arrives later in
+slice G0. CI runs the commands above on every pull request.
+
 ## Documentation
 
 | Document | Contents |
@@ -88,7 +103,7 @@ export and reports, editing visitor profiles, self-service password reset
 
 Gatelog started as a Kotlin and Spring Boot application. This version builds
 the same product in Go, from a fresh design. The Spring Boot implementation
-remains in the repository history at commit
-[`189307c`](https://github.com/devcavin/gatelog/tree/189307c2835e09bc4ef87531d1924821ed229cf2).
+remains in the repository history under the tag
+[`spring-final`](https://github.com/devcavin/gatelog/tree/spring-final).
 
 The web client lives in [devcavin/gatelog-client](https://github.com/devcavin/gatelog-client).

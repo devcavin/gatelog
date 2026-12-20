@@ -19,7 +19,8 @@ behalf, and every action is attributable to a person.
 - **Purpose:** a portfolio project that demonstrates engineering depth. Prefer
   doing a few things rigorously over adding features.
 - **History:** the product was first built with Kotlin and Spring Boot,
-  preserved at commit `189307c`. This repository now holds the Go version.
+  preserved at commit `189307c` (tag `spring-final`). This repository now
+  holds the Go version.
 - **Client:** a separate React repository (`devcavin/gatelog-client`). A new
   client will be written against this API.
 
@@ -33,24 +34,44 @@ behalf, and every action is attributable to a person.
 
 If a task conflicts with a decision, stop and say so. Do not silently work
 around it. A changed decision gets a **new** DEC entry that supersedes the old
-one; existing entries are not rewritten.
+one; the substance of an existing entry is never changed in place, though its
+wording may be clarified.
 
 ## 3. How to work on a task
 
 Follow these steps, in order, for every development task. Report each step in
 your answer.
 
-1. **Identify** the relevant files and modules.
-2. **Explain** your understanding of the existing implementation.
-3. **Propose** the changes and their impact on the wider application.
+1. **Identify** the relevant files and modules, including existing code that
+   already solves the same or a similar problem.
+2. **Explain** your understanding of the existing implementation. Do not
+   assume it is correct because it exists.
+3. **Propose** the changes and their impact on the wider application. Prefer
+   the smallest change that fully solves the problem.
 4. **Highlight** dependencies, risks and possible regressions.
-5. **Implement** following the existing conventions.
-6. **Test**: run the relevant tests, or say exactly which could not be run and
-   why. Never report a test as passing that you did not run.
-7. **Summarize** the files changed, what changed and why.
+5. **Implement** following the existing conventions and the principles below.
+6. **Verify**: run `gofmt`, `go vet` and the relevant tests, then read the
+   actual diff and check that it contains only what was intended. If a check
+   could not be run, say exactly which one and why.
+7. **Summarize** the files changed, what changed and why, what was verified,
+   and any risks or problems that remain.
 
 Keep a working understanding of the whole project and consider how each change
 fits it. Do not treat a task in isolation.
+
+### Principles
+
+- **Understand before changing.** Read the code you are about to change and
+  the code that calls it.
+- **Reuse before writing.** Search for an existing function or package that
+  does the job, and extend it when that is simpler than writing a new one.
+- **Keep it simple.** Choose the plainest solution that is correct. Do not add
+  layers, patterns or abstractions that the current requirement does not need,
+  including abstractions whose only purpose is to remove a little repetition.
+- **Stay in scope.** Do not change unrelated code. If you notice a problem
+  outside the task, report it instead of quietly fixing or ignoring it.
+- **Be honest about verification.** Never report a test, build or check as
+  passing unless it was actually run.
 
 **You may do without asking:** read files, explore the repository, run
 non-destructive commands, tests and builds, propose improvements, and make
@@ -63,13 +84,20 @@ infrastructure, or any irreversible data change.
 
 ## 4. Git and delivering changes
 
-- - **Do not commit or push unless asked.** Leave changes in the working tree
+- **Every change reaches `main` through a pull request.** CI must pass before
+  it is merged.
+- **Do not commit or push unless asked.** Leave changes in the working tree
   for review. When asked to commit, make one commit per logical change.
+- Branch names are `<type>/<short-description>`, using the commit types below:
+  `feat/visit-check-in`, `fix/config-log-level`, `docs/revise-foundation`.
 - Commit messages follow Conventional Commits, as the history does:
-  `feat(visits): …`, `fix(auth): …`, `docs: …`, `chore: …`, `test: …`.
-  Explain *why* in the body.
-- Never rewrite history, force-push or discard uncommitted work.
-- Documentation changes go in the **same** commit as the code they describe.
+  `feat(visits): …`, `fix(auth): …`, `docs: …`, `chore: …`, `ci: …`,
+  `test: …`. Explain *why* in the body.
+- Never rewrite the history of `main`, and never discard uncommitted work.
+  Amending or force-pushing (`--force-with-lease`) is acceptable only on your
+  own branch before it is merged.
+- Documentation changes go in the **same** pull request as the code they
+  describe.
 
 ## 5. Architecture rules
 
@@ -104,7 +132,7 @@ The details are in `docs/ARCHITECTURE.md`. The rules agents most often break:
 - Name things after the domain: visit, host, visitor profile, site. Not
   "entity", "manager", "helper", "util".
 - Code must pass `gofmt`, `go vet` and `go mod tidy -diff` before it is
-  delivered.
+  delivered. CI enforces all three.
 
 ## 7. Database and migrations
 
@@ -136,19 +164,22 @@ The details are in `docs/ARCHITECTURE.md`. The rules agents most often break:
   helpers.
 - Use obviously fake data in tests and fixtures (`Test Visitor`,
   `+254700000000`), never real people.
+- Test coverage shows which lines ran, not whether they are correct. Assert
+  on behaviour.
 
 Commands:
 
 ```bash
-go test ./...                     # unit tests
-go test -tags=integration ./...   # + integration tests (needs Docker)
-go vet ./... && gofmt -l .
+gofmt -l .                        # must print nothing
+go vet ./...
+go test -race ./...               # unit tests; CI runs these on every pull request
+go test -tags=integration ./...   # integration tests, once they exist (needs Docker)
 ```
 
 ## 9. Security and privacy
 
-- Never commit secrets or `.env` files. Configuration comes from environment
-  variables; examples use placeholders.
+- Never commit secrets. `.env` files are ignored by git; only `.env.sample`,
+  with placeholder values, is committed.
 - Never log passwords, tokens, connection strings or whole visitor records.
 - Passwords are hashed with bcrypt. Refresh tokens are stored only as hashes.
 - Never trust permissions, roles or site IDs sent by the client; use the
@@ -160,12 +191,12 @@ go vet ./... && gofmt -l .
 ## 10. Keeping the project's memory
 
 - When a slice or significant change is done, update the roadmap status in
-  `README.md` and the relevant sections of `docs/ARCHITECTURE.md` (change
-  *planned* to *implemented*).
+  `README.md` and the relevant sections of `docs/ARCHITECTURE.md` (from
+  *planned* to *in progress* or *implemented*).
 - New significant choices get a DEC entry in `docs/DECISIONS.md`.
 - Never document planned functionality as finished.
 - End every significant session with: what was done, which files changed,
-  which tests ran, and what remains.
+  which checks ran, and what remains.
 
 ## 11. Product judgement
 
@@ -176,3 +207,4 @@ desk, site managers, administrators, and visitors waiting to be let in.
   systems have them. The first-version scope is in DEC-007.
 - When a requirement is unclear, check the docs, prefer the simplest solution,
   state your assumptions, and ask when the answer would change the product.
+  
