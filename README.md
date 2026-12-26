@@ -16,7 +16,7 @@ attributable to the person who performed it.
 | Receptionist / security guard | STAFF | Register a walk-in, check in an expected visitor, check visitors out |
 | Site manager | MANAGER | Manage staff and hosts at their site, watch today's activity |
 | Administrator | ADMIN | Create sites and managers, oversee all sites |
-| Host (employee or department) | none, no login | Tell reception they are expecting a visitor |
+| Host (employee or department) | none in the first version | Tell reception they are expecting a visitor; a host login is planned for later |
 
 ## Core workflows
 

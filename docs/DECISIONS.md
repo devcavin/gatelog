@@ -19,10 +19,10 @@ suggested and not objected to; it should be confirmed or changed.
 | [DEC-005](#dec-005-standard-library-first-package-by-feature-plain-wiring) | Standard library first, package by feature, plain wiring | Accepted |
 | [DEC-006](#dec-006-one-error-model-one-error-shape) | One error model, one error shape | Accepted |
 | [DEC-007](#dec-007-first-version-scope) | First-version scope | Accepted |
-| [DEC-008](#dec-008-a-host-is-the-receiving-party-not-a-person) | A host is the receiving party, not a person | Accepted |
-| [DEC-009](#dec-009-visit-lifecycle-and-derived-statuses) | Visit lifecycle and derived statuses | Accepted |
+| [DEC-008](#dec-008-a-host-is-the-receiving-party-not-a-person) | A host is the receiving party, not a person | Accepted; superseded in part by DEC-020 |
+| [DEC-009](#dec-009-visit-lifecycle-and-derived-statuses) | Visit lifecycle and derived statuses | Accepted; superseded in part by DEC-019 |
 | [DEC-010](#dec-010-time-zone-and-overdue-threshold-per-site) | Time zone and overdue threshold per site | Accepted (4 h default proposed) |
-| [DEC-011](#dec-011-deactivate-never-delete) | Deactivate, never delete | Accepted |
+| [DEC-011](#dec-011-deactivate-never-delete) | Deactivate, never delete | Accepted; extended by DEC-021 |
 | [DEC-012](#dec-012-accountability-actor-columns-and-an-audit-log) | Accountability: actor columns and an audit log | Accepted |
 | [DEC-013](#dec-013-authentication-and-roles) | Authentication and roles | Accepted |
 | [DEC-014](#dec-014-visitor-identity-per-site-phone-in-international-format) | Visitor identity per site, phone in international format | Proposed |
@@ -30,6 +30,10 @@ suggested and not objected to; it should be confirmed or changed.
 | [DEC-016](#dec-016-status-and-role-values-as-text-with-check-constraints) | Status and role values as text with CHECK constraints | Accepted |
 | [DEC-017](#dec-017-deployment-target) | Deployment target | Proposed |
 | [DEC-018](#dec-018-the-api-is-free-to-improve-a-new-client-will-follow) | The API is free to improve; a new client will follow | Accepted |
+| [DEC-019](#dec-019-visit-uniqueness-rules) | Visit uniqueness rules | Accepted |
+| [DEC-020](#dec-020-hosts-may-log-in-later-and-may-cancel-their-own-expected-visits) | Hosts may log in later and may cancel their own expected visits | Accepted |
+| [DEC-021](#dec-021-history-is-protected-by-the-database-visitor-data-is-anonymised) | History is protected by the database; visitor data is anonymised | Accepted |
+| [DEC-022](#dec-022-list-endpoints-keyset-pagination-whitelisted-sorting-and-filters) | List endpoints: keyset pagination, whitelisted sorting and filters | Accepted |
 
 ---
 
@@ -146,6 +150,9 @@ admin sets a temporary password that must be changed at next login).
 
 ## DEC-008: A host is the receiving party, not a person
 
+> Superseded in part by [DEC-020](#dec-020-hosts-may-log-in-later-and-may-cancel-their-own-expected-visits):
+> hosts who are people will be able to log in.
+
 **Context.** Every visitor comes to see someone or something, but a host is
 not always a person: a walk-in at a bank branch for account opening is
 received by "Customer Service", not by an individual. Hosts also do not log in
@@ -164,6 +171,10 @@ rules yet, but allows rules such as "only a person can expect visitors"
 later without a migration.
 
 ## DEC-009: Visit lifecycle and derived statuses
+
+> Superseded in part by [DEC-019](#dec-019-visit-uniqueness-rules): the rule of
+> one expected visit per profile and date is replaced by three more precise
+> rules.
 
 **Context.** A background job that marks visits overdue is one more moving
 part that can silently stop running and leave stale data behind. Two staff
@@ -204,6 +215,9 @@ site's zone. All timestamps are stored as `timestamptz` and set by the server.
 (proposed default).
 
 ## DEC-011: Deactivate, never delete
+
+> Extended by [DEC-021](#dec-021-history-is-protected-by-the-database-visitor-data-is-anonymised):
+> visitor profiles are covered too, and the database enforces the rule.
 
 **Decision.** Sites, users and hosts have `is_active` and are deactivated
 rather than deleted. Visits and audit events are never deleted.
@@ -283,3 +297,120 @@ sound, and improves on it wherever a cleaner design is possible instead of
 copying it. The existing client (`devcavin/gatelog-client`) can be used as a
 smoke test during development. A new client with a fresh design will be
 written against the Go API.
+
+## DEC-019: Visit uniqueness rules
+
+Supersedes the uniqueness rule in DEC-009.
+
+**Context.** DEC-009 allowed at most one `EXPECTED` visit per visitor profile
+and date. That blocks a legitimate case: a visitor expected by two different
+hosts on the same day. Expected visits have a date but no time, so the rules
+must still keep check-in unambiguous and catch accidental double bookings.
+
+**Decision.** Three rules, for visitor profiles (which belong to one site):
+
+- **R1, one active visit:** at most one `CHECKED_IN` visit per visitor
+  profile. Enforced by a partial unique index on `profile_id` where the status
+  is `CHECKED_IN` (unchanged from DEC-009).
+- **R2, one pending visit per host and day:** at most one `EXPECTED` visit per
+  visitor profile, host and `expected_on`. Enforced by a partial unique index
+  on `(profile_id, host_id, expected_on)` where the status is `EXPECTED`.
+- **R3, no same-day booking during a visit:** while a visitor is checked in,
+  no new expected visit can be created for them for the same day. Expected
+  visits for later days are allowed. A visitor who is already on site is sent
+  to the next host instead of being booked again.
+
+R3 compares two different rows, so it cannot be a unique index. The service
+enforces it: creating an expected visit and checking in both lock the visitor
+profile row (`SELECT … FOR UPDATE`) in their transaction, so the two can never
+interleave for the same visitor.
+
+Expected visits stay date-only. An expected time was considered and dropped,
+because it would need rules for visitors who are late. A no-show remains an
+`EXPECTED` visit whose `expected_on` has passed in the site's time zone,
+computed when reading.
+
+**Consequences.**
+- The same host can expect the same visitor again on the same day once the
+  first visit has left `EXPECTED` and the visitor has been checked out.
+- Violations of R1 and R2 come from the database and become 409 responses; a
+  violation of R3 is reported by the service, also as 409.
+
+## DEC-020: Hosts may log in later and may cancel their own expected visits
+
+Supersedes the "no login" part of DEC-008.
+
+**Context.** Letting hosts register their own expected visitors is how
+visitor management usually works, and it removes a step for reception. Building
+it now would add a second authorization model before the core check-in flow
+exists.
+
+**Decision.**
+- Hosts of kind `PERSON` will be able to log in, after the first version. The
+  schema is prepared now: a `HOST` role, and a nullable, unique
+  `hosts.user_id` that links a host to their login. Departments never log in.
+- A host sees only visits where they are the host.
+- A host may cancel their own visits while they are `EXPECTED`, never once a
+  visit has started. A cancellation requires a reason and records
+  `cancelled_by` and `cancelled_at`. Staff and managers see it.
+- Whoever created an expected visit, reception still verifies the visitor at
+  check-in.
+- Expected visits are not cancelled automatically. No-show stays derived
+  (DEC-009), so a cancellation always means that someone decided the visit
+  will not happen.
+
+**Consequences.** Until host logins exist, staff create and cancel expected
+visits on a host's behalf, exactly as in DEC-009.
+
+## DEC-021: History is protected by the database; visitor data is anonymised
+
+Extends DEC-011.
+
+**Context.** DEC-011 says history is deactivated, never deleted, but did not
+cover visitor profiles, and nothing in the database enforced the rule. Visitor
+profiles also hold personal data that may one day have to be erased.
+
+**Decision.**
+- Every foreign key that records history uses `ON DELETE RESTRICT`, written
+  out explicitly, so deleting a referenced row fails instead of removing or
+  orphaning history. The only exception is `refresh_tokens.user_id`, which uses
+  `ON DELETE CASCADE`: tokens are session state, not history.
+- Visitor profiles are never deleted. When a visitor's data must be erased,
+  the profile is anonymised: personal fields are overwritten, the row and its
+  visits stay, and the anonymisation is audited.
+- `audit_events` has no foreign keys at all. Its actor may not exist (a failed
+  login for an unknown email), its target can be a row in any table, and it
+  must never block or be blocked by another change.
+
+**Consequences.** Refresh tokens are the only rows that are ever deleted. How
+long visitor data is kept before anonymisation is still an open question
+(ARCHITECTURE.md).
+
+## DEC-022: List endpoints: keyset pagination, whitelisted sorting and filters
+
+**Context.** Visits are added all day, so a list paged with `OFFSET` shifts
+while it is being read, and it gets slower the deeper it goes. Arbitrary sort
+columns would each need an index and invite SQL injection when concatenated
+into a query.
+
+**Decision.** Every endpoint that returns a collection follows the same rules:
+
+- `limit` defaults to 50; the maximum is 100, and a larger value is a 400.
+- Pagination uses an opaque `cursor` taken from the previous response
+  (keyset pagination). An invalid cursor, or one used with a different sort or
+  filters, is a 400.
+- `sort` accepts only the fields each endpoint lists (for visits: `checkInAt`
+  by default, and `expectedOn`), ascending or descending. `id` is always the
+  final tie-breaker, so the order is deterministic.
+- Filters are a short, validated list per endpoint (for visits: `status`, a
+  date range, `hostId`, `phone`).
+- The site is never a client filter: it comes from the authenticated
+  `Principal` (DEC-013).
+- The response is `{ "items": [...], "nextCursor": "..." }`; `nextCursor` is
+  absent on the last page. No total count is returned by default.
+
+Single resources and dashboard summaries are not paginated.
+
+**Consequences.** Each allowed sort is its own static `sqlc` query and has an
+index behind it; optional filters are nullable query parameters. Jumping to
+an arbitrary page number is not supported.
