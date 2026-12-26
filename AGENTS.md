@@ -146,6 +146,9 @@ The details are in `docs/ARCHITECTURE.md`. The rules agents most often break:
   database guarantees correctness under concurrency.
 - Translate constraint violations into `apperr` errors (usually 409), never
   let them surface as 500.
+- History is never deleted: deactivate sites, users and hosts, and anonymise
+  visitor profiles (DEC-021). Foreign keys use `ON DELETE RESTRICT`; only
+  `refresh_tokens` cascades.
 - Statuses, roles and kinds are `text` + CHECK in SQL and typed constants in
   Go.
 - **Never run migrations, writes or destructive commands against the Supabase
