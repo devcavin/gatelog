@@ -1,7 +1,7 @@
 # Gatelog
 
-**A digital visitor management system.** Gatelog replaces paper visitor
-logbooks at offices, estates, bank branches and similar premises. Reception
+**Visitor management for front desks.** Gatelog replaces the paper visitor
+register at offices, bank branches, estates and similar premises. Reception
 staff register visitors, check them in and out, and record visitors that hosts
 are expecting. Managers see who is on site right now. Every action is
 attributable to the person who performed it.

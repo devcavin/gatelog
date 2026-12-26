@@ -9,8 +9,8 @@ tool-specific files must not repeat or contradict it.
 
 ## 1. The project at a glance
 
-Gatelog is a digital visitor management system: it replaces paper visitor
-logbooks at offices, estates, bank branches and similar premises. Staff
+Gatelog is visitor management for front desks: it replaces the paper visitor
+register at offices, bank branches, estates and similar premises. Staff
 register visitors, check them in and out, record expected visitors on a host's
 behalf, and every action is attributable to a person.
 
