@@ -54,7 +54,7 @@ flowchart LR
 ## 2. Code structure
 
 ```
-cmd/gatelog/            entry point: `serve`, `migrate`, `admin create`; wires dependencies
+cmd/gatelog/            entry point: `serve`, `migrate`, `admin create`; wires dependencies (in progress)
 internal/
   config/               environment configuration (implemented)
   apperr/               expected, client-facing errors (kind, code, message)
