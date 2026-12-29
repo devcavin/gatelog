@@ -66,7 +66,7 @@ below is built by one of the slices in the [Roadmap](#roadmap):
 | Slice | Scope | Status |
 |---|---|---|
 | Foundation | README, decisions, architecture, agent instructions | done |
-| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | in progress (configuration and CI done) |
+| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | in progress (configuration, CI and entry point done) |
 | G1 | Auth: login, refresh-token rotation, logout, `/me`, first-admin command, audit log | planned |
 | G2 | Users, sites and hosts, with role and site scoping | planned |
 | G3 | Visits: walk-in, expected visits, check-in, check-out, cancel, search | planned |
@@ -79,17 +79,19 @@ export and reports, editing visitor profiles, self-service password reset
 
 ## Development
 
-Requires Go (the version is set in `go.mod`).
+Requires Go (the version is set in `go.mod`) and `make`.
 
 ```bash
-gofmt -l .           # must print nothing
-go vet ./...
-go test -race ./...  # unit tests
+cp .env.sample .env   # once; then fill in the values (.env is never committed)
+make run              # load .env and start gatelog
+make check            # formatting, go.mod tidiness, vet and tests, as CI runs them
+make test             # tests only
 ```
 
 Configuration comes from environment variables; `.env.sample` lists every one
-of them. There is no runnable server yet: the entry point arrives later in
-slice G0. CI runs the commands above on every pull request.
+of them. `make run` loads and validates the configuration and exits; the HTTP
+server arrives later in slice G0. CI runs the same checks as `make check` on
+every pull request.
 
 ## Documentation
 
