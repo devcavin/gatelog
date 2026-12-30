@@ -66,7 +66,7 @@ below is built by one of the slices in the [Roadmap](#roadmap):
 | Slice | Scope | Status |
 |---|---|---|
 | Foundation | README, decisions, architecture, agent instructions | done |
-| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | in progress (configuration, CI and entry point done) |
+| G0 | Skeleton: config, database, migrations, health checks, error model, CI, test harness | in progress (configuration, CI, entry point and liveness check done) |
 | G1 | Auth: login, refresh-token rotation, logout, `/me`, first-admin command, audit log | planned |
 | G2 | Users, sites and hosts, with role and site scoping | planned |
 | G3 | Visits: walk-in, expected visits, check-in, check-out, cancel, search | planned |
@@ -89,9 +89,9 @@ make test             # tests only
 ```
 
 Configuration comes from environment variables; `.env.sample` lists every one
-of them. `make run` loads and validates the configuration and exits; the HTTP
-server arrives later in slice G0. CI runs the same checks as `make check` on
-every pull request.
+of them. `make run` starts the HTTP server (by default on `:8080`; try
+`curl localhost:8080/health/live`) and runs until you stop it with Ctrl+C. CI runs
+the same checks as `make check` on every pull request.
 
 ## Documentation
 
