@@ -15,16 +15,16 @@ func fakeEnv(vars map[string]string) func(string) string {
 	}
 }
 
-func TestRunLogsConfigurationAsJSON(t *testing.T) {
+func TestSetupLogsConfigurationAsJSON(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	err := run(fakeEnv(map[string]string{
+	_, _, err := setup(fakeEnv(map[string]string{
 		"GATELOG_DATABASE_URL": testDatabaseURL,
 	}), &out)
 
 	if err != nil {
-		t.Fatalf("run returned error: %v", err)
+		t.Fatalf("setup returned error: %v", err)
 	}
 
 	var entry map[string]any
@@ -46,17 +46,17 @@ func TestRunLogsConfigurationAsJSON(t *testing.T) {
 	}
 }
 
-func TestRunUsesTextFormat(t *testing.T) {
+func TestSetupUsesTextFormat(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	err := run(fakeEnv(map[string]string{
+	_, _, err := setup(fakeEnv(map[string]string{
 		"GATELOG_DATABASE_URL": testDatabaseURL,
 		"GATELOG_LOG_FORMAT":   "text",
 	}), &out)
 
 	if err != nil {
-		t.Fatalf("run returned error: %v", err)
+		t.Fatalf("setup returned error: %v", err)
 	}
 
 	if !strings.Contains(out.String(), `msg="configuration loaded"`) {
@@ -64,17 +64,17 @@ func TestRunUsesTextFormat(t *testing.T) {
 	}
 }
 
-func TestRunNeverLogsTheDatabaseURL(t *testing.T) {
+func TestSetupNeverLogsTheDatabaseURL(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	err := run(fakeEnv(map[string]string{
+	_, _, err := setup(fakeEnv(map[string]string{
 		"GATELOG_DATABASE_URL": testDatabaseURL,
 		"GATELOG_LOG_LEVEL":    "debug",
 	}), &out)
 
 	if err != nil {
-		t.Fatalf("run returned error: %v", err)
+		t.Fatalf("setup returned error: %v", err)
 	}
 
 	if strings.Contains(out.String(), "secret") {
@@ -82,17 +82,17 @@ func TestRunNeverLogsTheDatabaseURL(t *testing.T) {
 	}
 }
 
-func TestRunRespectsLogLevel(t *testing.T) {
+func TestSetupRespectsLogLevel(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
-	err := run(fakeEnv(map[string]string{
+	_, _, err := setup(fakeEnv(map[string]string{
 		"GATELOG_DATABASE_URL": testDatabaseURL,
 		"GATELOG_LOG_LEVEL":    "warn",
 	}), &out)
 
 	if err != nil {
-		t.Fatalf("run returned error: %v", err)
+		t.Fatalf("setup returned error: %v", err)
 	}
 
 	if out.Len() != 0 {
@@ -116,5 +116,33 @@ func TestRunRejectsInvalidConfiguration(t *testing.T) {
 
 	if out.Len() != 0 {
 		t.Errorf("something was logged before the configuration was valid:\n%s", out.String())
+	}
+}
+
+func TestNewHTTPServer(t *testing.T) {
+	t.Parallel()
+
+	var out bytes.Buffer
+	cfg, logger, err := setup(fakeEnv(map[string]string{
+		"GATELOG_DATABASE_URL": testDatabaseURL,
+		"PORT":                 "10000",
+	}), &out)
+
+	if err != nil {
+		t.Fatalf("setup returned error: %v", err)
+	}
+
+	srv := newHTTPServer(cfg, logger)
+
+	if srv.Addr != ":10000" {
+		t.Errorf("Addr = %q, want %q", srv.Addr, ":10000")
+	}
+
+	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Errorf("every timeout must be set: %+v", srv)
+	}
+
+	if srv.Handler == nil {
+		t.Error("Handler is nil")
 	}
 }

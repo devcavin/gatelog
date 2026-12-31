@@ -17,7 +17,7 @@
 | [Time](#7-time) | G2, G3 | planned |
 | [Accountability](#8-accountability) | G1–G3 | planned |
 | [Errors and API conventions](#9-errors-and-api-conventions) | G0 | planned |
-| [Observability](#10-observability) | G0 | planned |
+| [Observability](#10-observability) | G0 | in progress (`/health/live`) |
 | [Testing](#11-testing) | G0 onward | in progress (unit tests, CI) |
 | [Deployment](#12-deployment) | G5 | in progress (CI) |
 
@@ -59,7 +59,7 @@ internal/
   config/               environment configuration (implemented)
   apperr/               expected, client-facing errors (kind, code, message)
   httpx/                JSON helpers, error→status mapping, middleware
-  server/               route table and root handler
+  server/               route table and root handler (in progress)
   db/                   connection pool, transactions, migrations (db/migrations/*.sql)
   dbtest/               throwaway Postgres for integration tests
   auth/                 login, tokens, refresh rotation, /me, authentication middleware
@@ -393,8 +393,10 @@ same moment cannot both succeed.
 - Every request gets an `X-Request-ID`. It appears in the access log line, in
   error logs and in error responses, so a user's error report leads straight to
   the log line.
-- `GET /livez`: the process is up (never checks dependencies).
-  `GET /readyz`: the database answers.
+- `GET /health/live`: the process is up (never checks dependencies).
+  `GET /health/ready`: the database answers.
+- `GET /` describes the service, so the bare URL never looks broken. It is
+  public, so it never includes configuration or internal details.
 - Logs never contain passwords, tokens, connection strings or full visitor
   records.
 
@@ -420,7 +422,7 @@ same moment cannot both succeed.
 flowchart LR
     pr["pull request / push to main"] --> ci["GitHub Actions:<br/>fmt, tidy, vet, tests"]
     ci --> image["Docker image → GHCR"]
-    image --> render["Render web service<br/>health check: /readyz"]
+    image --> render["Render web service<br/>health check: /health/ready"]
     render --> supa[("Supabase PostgreSQL")]
     dev["developer"] -. "gatelog migrate<br/>(deliberate, manual)" .-> supa
 ```
